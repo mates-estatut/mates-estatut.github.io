@@ -157,7 +157,7 @@ body.easy .val{font-size:19px}
       <li><b>Claus:</b> cada alumne escriu la clau del seu paperet. Cada clau obre la versió de l'examen que li toca. Si la clau està mal escrita, surt «Clau no vàlida».</li>
       <li><b>Claus de prova:</b> el professorat té una clau de prova per a cada color; es pot repetir i la nota arriba al full marcada com a PROVA.</li>
       <li><b>Nota:</b> avisos a l'atzar per blocs, 1 punt cada un. Nota = punts : nombre d'avisos · 10.</li>
-      <li><b>Recollida:</b> en acabar, la nota s'envia sola al full de notes (sense formulari visible). El codi de comprovació queda a la pantalla.</li>
+      <li><b>Recollida:</b> en acabar, la nota s'envia sola al full de notes (sense formulari visible). L'alumne no veu la nota fins que escriu la paraula del seu grup que el professor posa a la pissarra; llavors veu la nota i el codi de comprovació.</li>
       <li><b>Un intent per clau:</b> en aquest ordinador no es pot repetir una clau ja feta. Al full, si una clau arriba dues vegades, compta la primera.</li>
       <li><b>Canvis d'aplicació:</b> una pàgina web no pot impedir-los; només els detecta. Cada sortida posa a 0 l'avís obert i queda comptada.</li>
      </ul>
@@ -185,10 +185,18 @@ body.easy .val{font-size:19px}
    <section class="card" id="scrEnd" hidden>
     <div class="kick" id="eKick"></div>
     <h2 id="eTitle"></h2>
+    <div id="eLock" hidden>
+     <p style="font-size:18px">L'examen s'ha acabat i s'ha enviat. <b>La nota la veuràs al final de la classe.</b></p>
+     <p style="color:var(--muted)">Quan el professor escrigui la paraula a la pissarra, escriu-la aquí:</p>
+     <div class="ver"><input id="wIn" aria-label="Paraula de la pissarra" placeholder="Paraula de la pissarra" autocomplete="off"><button class="btn" id="wBtn">Mostra la nota</button></div>
+     <p id="wOut" style="color:#FF5A5A;min-height:1.4em" aria-live="polite"></p>
+    </div>
+    <div id="eShow">
     <div class="nota" id="eNota"></div>
     <table class="res" id="eRes"></table>
     <p id="eInfo" style="color:var(--muted);font-size:15px"></p>
     <div>Codi de comprovació<br><span class="code" id="eCode"></span></div>
+    </div>
     <p class="sent" id="eSent" aria-live="polite"></p>
     <div class="acts"><button class="btn alt" id="eRetry" hidden>Torna a enviar la nota</button><button class="btn" id="eAgain" hidden>Torna a provar</button><button class="btn alt" id="eOther">Tanca (un altre alumne)</button></div>
    </section>
@@ -218,13 +226,13 @@ const F={clau:'entry.466964733',codi:'entry.697804082',nota:'entry.684800931',so
 const TEST={TARONJA:0,VERD:1,BLAU:2,LILA:3};
 
 /* ---------- claus ---------- */
-const AL='ACDFHJKMNPRTUVWXY3479',KW=[3,7,1,9,5];
+const AL='ACDFHJKMNPRTUVWXY3479',KW=[3,7,1,9,5],GW=[5,2,8,3,6];
 const norm=s=>String(s||'').toUpperCase().replace(/[\s\-_.]/g,'');
 function keyInfo(raw){const k=norm(raw);
  if(k in TEST)return{k,lv:TEST[k],test:true};
  if(k.length!==5)return null;const ix=[...k].map(c=>AL.indexOf(c));if(ix.some(i=>i<0))return null;
  if(ix.reduce((a,i,j)=>a+i*KW[j],0)%13)return null;
- return{k,lv:ix.reduce((a,i,j)=>a+i*(j+1),0)%4,test:false}}
+ return{k,lv:ix.reduce((a,i,j)=>a+i*(j+1),0)%4,g:ix.reduce((a,i,j)=>a+i*GW[j],0)%4,test:false}}
 const kHash=k=>[...k].reduce((a,c,j)=>a+c.charCodeAt(0)*(j+1),0);
 
 /* ---------- tipus d'avís ---------- */
@@ -515,7 +523,7 @@ async function sendGrade(){const es=$('#eSent');es.className='sent wait';es.text
  if(/FORM_ID/.test(FORM)){es.className='sent ko';es.textContent='Previsualització: aquesta còpia no envia notes.';return}
  const p=payload(),body=new URLSearchParams();Object.keys(F).forEach(k=>body.append(F[k],p[k]));
  try{await fetch(FORM,{method:'POST',mode:'no-cors',body});S.sent=1;S.sentAt=Date.now();save();es.className='sent ok';es.textContent='✓ Nota enviada.'}
- catch(e){es.className='sent ko';es.textContent="No s'ha pogut enviar la nota (sense connexió?). Torna-ho a provar o ensenya el codi al professor.";$('#eRetry').hidden=false}}
+ catch(e){es.className='sent ko';es.textContent="No s'ha pogut enviar la nota (sense connexió?). Torna-ho a provar o avisa el professor.";$('#eRetry').hidden=false}}
 $('#eRetry').onclick=sendGrade;
 function end(){
  show('#scrEnd');clearInterval(tick);setLvl(S.lv);$('#cTime').hidden=false;clockTick();vals(null);G.tag(null);G.pie(null);
@@ -528,9 +536,22 @@ function end(){
  const d=new Date(S.t1),m=Math.round((S.t1-S.t0)/60000);
  $('#eInfo').textContent=`Clau ${S.key} · ${d.toLocaleDateString('ca-ES',{day:'numeric',month:'long',year:'numeric'})}, ${d.toLocaleTimeString('ca-ES',{hour:'2-digit',minute:'2-digit'})} · durada: ${m} min`;
  S.code=mkCode(n10,S.exits,S.lv,S.day||dayOf(d),S.key);save();$('#eCode').textContent=S.code;
- G.lit(-1,bs.map(a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0));
- $('#eAgain').hidden=!S.test;
+ G.lit(-1,S.shown?bs.map(a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0):bs.map(()=>1));
+ $('#eAgain').hidden=!S.test;lockView();
  if(S.sent){const es=$('#eSent');es.className='sent ok';es.textContent='✓ Nota enviada.'}else sendGrade()}
+/* ---------- nota amagada fins a la paraula de la pissarra (una per grup) ---------- */
+const WH=['1908615165338830','2073911005221258','2758552521865008','4529552462106363'];
+const wNorm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+function sha(str,seed=1219){let h1=0xdeadbeef^seed,h2=0x41c6ce57^seed;for(let i=0;i<str.length;i++){const c=str.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return String(4294967296*(2097151&h2)+(h1>>>0))}
+function lockView(){const lk=!S.shown;$('#eLock').hidden=!lk;$('#eShow').hidden=lk;
+ if(lk){$('#eTitle').textContent='Examen enviat ✓';$('#wIn').value='';$('#wOut').textContent=''}}
+$('#wBtn').onclick=()=>{const w=wNorm($('#wIn').value),o=$('#wOut');if(!w)return;$('#wBtn').disabled=true;
+ const ki=keyInfo(S.key),gs=ki&&!ki.test?[ki.g]:[0,1,2,3];let ok=false;
+ for(const g of gs)if(sha('pf:'+g+':'+w)===WH[g])ok=true;
+ setTimeout(()=>{$('#wBtn').disabled=false},1500);
+ if(!ok){o.textContent='Aquesta no és la paraula.';return}
+ o.textContent='';S.shown=1;save();end()};
+$('#wIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('#wBtn').click()});
 $('#eAgain').onclick=()=>{const k=S.key;try{localStorage.removeItem(PFX+k)}catch(e){}S=null;$('#keyIn').value=k;start()};
 $('#eOther').onclick=()=>{try{localStorage.removeItem(PFX+'cur')}catch(e){}S=null;K=null;$('#keyIn').value='';$('#keyOk').hidden=true;try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}menu()};
 menu();

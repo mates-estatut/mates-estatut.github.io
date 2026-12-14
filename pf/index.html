@@ -115,6 +115,13 @@ body.easy .qtext{font-size:24px;line-height:1.7}
 body.easy .opt{font-size:21px}
 body.easy .val{font-size:19px}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.stage{position:relative;top:auto}.brand small{display:none}.blocks{grid-template-columns:minmax(0,1fr)}}
+.calc{margin-top:12px;border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:10px;max-width:340px}
+.calc .cd{font:700 24px/1.2 var(--fh);text-align:right;background:rgba(0,0,0,.35);border-radius:10px;padding:10px 12px;min-height:52px;word-break:break-all}
+.calc .cd small{display:block;font:500 13px var(--fb);color:var(--muted);min-height:16px}
+.calc .ck{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.calc .ck button{min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);font:700 19px var(--fh)}
+.calc .ck button.op{color:var(--cyan)}.calc .ck button.eq{background:var(--cyan);color:#06222a;border-color:var(--cyan)}
+.calc .cuse{width:100%;margin-top:8px;min-height:44px;border-radius:10px;border:1px solid var(--ok);background:transparent;color:var(--ok);font-weight:700}
 </style>
 </head>
 <body>
@@ -144,7 +151,7 @@ body.easy .val{font-size:19px}
     <ol class="rules">
      <li>Tens <b>3 intents</b> per avís: a la primera val 1 punt, a la segona 0,5 i a la tercera 0,25.</li>
      <li>La <b>pista</b> resta 0,25 punts d'aquell avís.</li>
-     <li><b>Sense calculadora ni altres pestanyes:</b> si surts de l'examen amb un avís obert, aquell avís val 0 punts.</li>
+     <li><b>Calculadora:</b> fes servir la de l'examen (botó <b>Calculadora</b>). <b>No surtis de l'examen:</b> si surts amb un avís obert, aquell avís val 0 punts.</li>
      <li>Tens <b>50 minuts</b>. Quan s'acaba el temps, l'examen s'acaba sol i la nota s'envia.</li>
     </ol>
     <label class="keybox" id="keyBox"><span>La teva clau (és al paperet)</span><input id="keyIn" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="·····"></label>
@@ -176,9 +183,15 @@ body.easy .val{font-size:19px}
     <div class="hint" id="hint" hidden></div>
     <div class="fb" id="fb" aria-live="polite"></div>
     <div class="acts">
+     <button class="btn alt" id="bCalc" aria-expanded="false">Calculadora</button>
      <button class="btn alt" id="bHint">Pista (−0,25)</button>
      <button class="btn" id="bSend">Comprova</button>
      <button class="btn" id="bNext" hidden>Següent avís →</button>
+    </div>
+    <div class="calc" id="calc" hidden>
+     <div class="cd" aria-live="polite"><small id="cExp"></small><span id="cOut">0</span></div>
+     <div class="ck" id="cKeys"></div>
+     <button class="cuse" id="cUse">Posa el resultat a la resposta</button>
     </div>
    </section>
 
@@ -217,8 +230,8 @@ const red=(a,b)=>{const g=gcd(a,b);return[a/g,b/g]};
 const fr=(a,b)=>`${a}/${b}`;
 
 /* ---------- configuració ---------- */
-const LV=[{id:'t',n:'Taronja',c:'#FB923C',sub:'nivell bàsic',cnt:[5,4,6]},{id:'v',n:'Verd',c:'#34D399',sub:'nivell estàndard',cnt:[6,5,7]},
- {id:'b',n:'Blau',c:'#60A5FA',sub:'lectura fàcil',cnt:[4,3,5]},{id:'l',n:'Lila',c:'#C084FC',sub:'nivell repte',cnt:[4,5,6]}];
+const LV=[{id:'t',n:'Taronja',c:'#FB923C',sub:'nivell bàsic',cnt:[11,10,11]},{id:'v',n:'Verd',c:'#34D399',sub:'nivell estàndard',cnt:[12,12,12]},
+ {id:'b',n:'Blau',c:'#60A5FA',sub:'lectura fàcil',cnt:[10,10,10]},{id:'l',n:'Lila',c:'#C084FC',sub:'nivell repte',cnt:[11,10,11]}];
 const BL=[{n:'Descomptes',c:'#FF2E7E'},{n:'Descomptes encadenats',c:'#22D3EE'},{n:'Fraccions',c:'#FBBF24'}];
 const MIN=50;
 const FORM='https://docs.google.com/forms/d/e/1FAIpQLSfg0FsFa4ha2SQm1yBdGEtcfcxP5AeFhemZOdZd3T5oKdIvTA/formResponse';
@@ -332,8 +345,68 @@ const Fr={
   ()=>{const [a,b,c,d,p,q]=pick([[1,3,3,4,1,4],[2,5,1,2,1,5],[3,4,2,3,1,2],[5,6,3,5,1,2]]);return frc(2,`<b>${a}/${b}</b> dels alumnes de 2n van al teatre. D'aquests, <b>${c}/${d}</b> són noies. Quina fracció de tots els alumnes de 2n són noies que van al teatre?`,[p,q],`És ${c}/${d} de ${a}/${b}: multiplica les fraccions.`,`${c}/${d} · ${a}/${b} = ${p}/${q}`,{vals:V(['Teatre',`${a}/${b}`],['Noies',`${c}/${d} d'aquests`])})}]
 };
 
-function makeQs(lv){const id=LV[lv].id,c=LV[lv].cnt,out=[];
- [D,E,Fr].forEach((G,b)=>{const g=shuffle(G[id]);for(let i=0;i<c[b];i++)out.push(g[i%g.length]())});
+/* ---------- preguntes afegides (14/12): 30-36 avisos per color ---------- */
+D.t.push(
+  ()=>{const P=pick([30,50,70,90,110]);return num(0,`Una bufanda costa <b>${P} €</b> i té un <b>10 % de descompte</b>. Quant pagues?`,P*.9,'€','Calcula el 10 % (divideix entre 10) i resta\'l del preu.',`10 % de ${P} = ${fmt(P/10)} € · ${P} − ${fmt(P/10)} = ${eu(P*.9)}`,{vals:V(['Preu',P+' €'],['Descompte','10 %'],['Pagues','?']),tag:[P+' €','−10 %','? €']})},
+  ()=>{const P=pick([15,25,35,45,55]);return num(0,`Un llibre costa <b>${P} €</b> i té un <b>20 % de descompte</b>. Quants euros et descompten?`,P/5,'€','El 20 % és la cinquena part: divideix entre 5.',`${P} : 5 = ${eu(P/5)}`,{vals:V(['Preu',P+' €'],['Descompte','20 %'],['Et descompten','?']),tag:[P+' €','−20 %','? €']})},
+  ()=>{const P=pick([20,40,50,70,90]);return num(0,`Una gorra costa <b>${P} €</b> i té un <b>30 % de descompte</b>. Quant pagues?`,P*.7,'€','Si et treuen el 30 %, pagues el 70 %: multiplica per 0,7.',`${P} · 0,7 = ${eu(P*.7)}`,{vals:V(['Preu',P+' €'],['Descompte','30 %'],['Pagues','?']),tag:[P+' €','−30 %','? €']})},
+  ()=>{const P=pick([40,60,80,100]);return num(0,`Unes botes costen <b>${P} €</b> i tenen un <b>75 % de descompte</b>. Quant pagues?`,P/4,'€','Si et treuen el 75 %, només pagues el 25 %, que és la quarta part.',`${P} : 4 = ${eu(P/4)}`,{vals:V(['Preu',P+' €'],['Descompte','75 %'],['Pagues','?']),tag:[P+' €','−75 %','? €']})});
+D.v.push(
+  ()=>{const P=pick([48,75,120,250,64]),p=pick([12,16,22,35,45]);return num(0,`Una consola costa <b>${P} €</b> i té un <b>${p} % de descompte</b>. Quant pagues?`,P*(100-p)/100,'€',`Pagues el ${100-p} %: multiplica per ${fmt((100-p)/100)}.`,`${P} · ${fmt((100-p)/100)} = ${eu(P*(100-p)/100)}`,{vals:V(['Preu',P+' €'],['Descompte',p+' %'],['Pagues','?']),tag:[P+' €',`−${p} %`,'? €']})},
+  ()=>{const P=pick([24.5,39.9,59.9,89.9]),p=pick([10,20,30]);return num(0,`Uns texans costen <b>${eu(P)}</b> i tenen un <b>${p} % de descompte</b>. Quants euros t'estalvies?`,P*p/100,'€',`Estalvi = preu · ${p} : 100`,`${fmt(P)} · ${p} : 100 = ${eu(P*p/100)}`,{vals:V(['Preu',eu(P)],['Descompte',p+' %'],['Estalvies','?']),tag:[eu(P),`−${p} %`,'? €']})},
+  ()=>{const P=pick([250,320,480,560]),p=pick([15,35,45]),Fi=P*(100-p)/100;return num(0,`Un mòbil costava <b>${P} €</b> i a les rebaixes costa <b>${eu(Fi)}</b>. Quin percentatge de descompte t'han fet?`,p,'%','Descompte en euros : preu inicial · 100',`(${P} − ${fmt(Fi)}) : ${P} · 100 = ${p} %`,{vals:V(['Abans',P+' €'],['Ara',eu(Fi)],['Descompte','? %']),tag:[P+' €','? %',eu(Fi)]})},
+  ()=>{const P=pick([60,80,150,200]),s=P*15/100,best=s>15?'El 15 %':'Els 15 €';return opt(0,`Una bicicleta costa <b>${P} €</b>. Pots triar: <b>15 € de descompte</b> o un <b>15 % de descompte</b>. Què t'interessa més?`,[best,best==='El 15 %'?'Els 15 €':'El 15 %','És igual'],`Calcula quants euros és el 15 % de ${P}.`,`15 % de ${P} = ${eu(s)} · ${s>15?'és més que 15 €':'és menys que 15 €'}`,{vals:V(['Preu',P+' €'],['Opció 1','−15 €'],['Opció 2','−15 %'])})});
+D.b.push(
+  ()=>{const P=pick([20,30,40,50]);return num(0,`Una pilota costa <b>${P} €</b>.<br>Descompte: <b>10 %</b>.<br>Quant pagues?`,P*.9,'€',`10 % de ${P} = ${P} : 10. Resta-ho de ${P}.`,`${P} − ${P/10} = ${eu(P*.9)}`,{vals:V(['Preu',P+' €'],['Descompte','10 %']),tag:[P+' €','−10 %','? €']})},
+  ()=>{const P=pick([30,40,60,80]);return opt(0,`Una jaqueta costa <b>${P} €</b>.<br>Descompte: <b>20 %</b>.<br>Quants euros et descompten?`,[eu(P/5),'20 €',eu(P*.8)],'20 % = divideix entre 10 i multiplica per 2.',`${P} : 10 · 2 = ${eu(P/5)}`,{vals:V(['Preu',P+' €'],['Descompte','20 %']),tag:[P+' €','−20 %','? €']})},
+  ()=>{const P=pick([30,40,50,60]),d=pick([5,10]);return num(0,`Uns pantalons costen <b>${P} €</b>.<br>Et descompten <b>${d} €</b>.<br>Quant pagues?`,P-d,'€','Resta el descompte del preu.',`${P} − ${d} = ${eu(P-d)}`,{vals:V(['Preu',P+' €'],['Descompte',d+' €']),tag:[P+' €',`−${d} €`,'? €']})},
+  ()=>{const P=pick([40,60,80,120]);return opt(0,`Un rellotge costa <b>${P} €</b>.<br>Descompte: <b>25 %</b>.<br>Quants euros et descompten?`,[eu(P/4),'25 €',eu(P*.75)],'25 % = una quarta part. Divideix entre 4.',`${P} : 4 = ${eu(P/4)}`,{vals:V(['Preu',P+' €'],['Descompte','25 %']),tag:[P+' €','−25 %','? €']})});
+D.l.push(
+  ()=>{const P=pick([137,249,318,455]),p=pick([12,18,24,35]);return num(0,`Una tauleta costa <b>${P} €</b> i té un <b>${p} % de descompte</b>. Quant pagues?`,P*(100-p)/100,'€',`Multiplica per ${fmt((100-p)/100)}.`,`${P} · ${fmt((100-p)/100)} = ${eu(P*(100-p)/100)}`,{vals:V(['Preu',P+' €'],['Descompte',p+' %'],['Pagues','?']),tag:[P+' €',`−${p} %`,'? €']})},
+  ()=>{const P=pick([84,96,135,148]),p=pick([15,25,35]),Fi=P*(100-p)/100;return num(0,`Amb un <b>${p} % de descompte</b> has pagat <b>${eu(Fi)}</b> per unes vambes. Quant costaven sense descompte?`,P,'€',`Has pagat el ${100-p} % del preu: divideix entre ${fmt((100-p)/100)}.`,`${fmt(Fi)} : ${fmt((100-p)/100)} = ${eu(P)}`,{vals:V(['Descompte',p+' %'],['Pagues',eu(Fi)],['Preu','?']),tag:['? €',`−${p} %`,eu(Fi)]})},
+  ()=>{const [d,g]=pick([[50,25],[70,30],[60,20],[80,35],[40,25]]),A=200-d,B=2*(100-g),best=A===B?'Costen igual':(A<B?'L\'oferta A':'L\'oferta B');return opt(0,`Vols comprar <b>2 jerseis</b> iguals. Oferta A: <b>la 2a unitat amb un ${d} % de descompte</b>. Oferta B: <b>un ${g} % de descompte en tots dos</b>. Quina surt més barata?`,[best,...['L\'oferta A','L\'oferta B','Costen igual'].filter(x=>x!==best)],'Prova-ho amb un preu de 100 € per jersei.',`A: 100 + ${100-d} = ${A} € · B: 2 · ${100-g} = ${B} €`,{vals:V(['Oferta A',`2a −${d} %`],['Oferta B',`−${g} % tot`])})},
+  ()=>{const [a,b,p]=pick([[4,3,25],[5,4,20],[2,1,50],[10,9,10]]);return num(0,`Una oferta <b>${a}×${b}</b> vol dir que te n'emportes ${a} i en pagues ${b}. Quin percentatge de descompte és?`,p,'%',`Et regalen ${a-b} de cada ${a}. Quin % és això?`,`${a-b} : ${a} = ${fmt((a-b)/a)} → ${p} %`,{tag:['',`${a}×${b}`,'−? %']})});
+
+E.t.push(
+  ()=>{const P=pick([50,80,200]),a=pick([10,20,50]);return num(1,`Un abric costa <b>${P} €</b>. Té un primer descompte del <b>${a} %</b>. Quant costa després d'aquest primer descompte?`,P*(100-a)/100,'€',`Calcula el ${a} % de ${P} i resta'l.`,`${a} % de ${P} = ${fmt(P*a/100)} · ${P} − ${fmt(P*a/100)} = ${eu(P*(100-a)/100)}`,{vals:V(['Preu',P+' €'],['1r descompte',a+' %']),tag:[P+' €',`−${a} %`,'? €']})},
+  ()=>{const Qp=pick([30,44,60,90]);return num(1,`Un joc ja rebaixat val <b>${Qp} €</b>. A la caixa et fan un <b>50 % més</b> de descompte. Quant pagues?`,Qp/2,'€','50 % = la meitat.',`${Qp} : 2 = ${eu(Qp/2)}`,{vals:V(['Preu rebaixat',Qp+' €'],['2n descompte','50 %']),tag:[Qp+' €','−50 %','? €']})},
+  ()=>opt(1,`${pick(['En una botiga','A les rebaixes','En un mercat','A la fira'])}, primer et fan un <b>50 %</b> de descompte i després un altre <b>50 %</b> sobre el preu nou. Quant pagues?`,['Una quarta part del preu','Res, és gratis','La meitat del preu'],'Prova-ho amb 100 €: primer la meitat, i després la meitat del que queda.','100 € → 50 € → 25 €: pagues una quarta part.',{tag:['100 €','−50% −50%','? €']}),
+  ()=>{const P=pick([100,200,300]);return num(1,`Una tele de <b>${P} €</b> té un <b>10 %</b> de descompte i després un altre <b>10 %</b> sobre el preu nou. Quant pagues?`,P*.81,'€','Fes-ho en dos passos, o multiplica per 0,9 dues vegades.',`${P} → ${fmt(P*.9)} € → ${eu(P*.81)}`,{vals:V(['Preu',P+' €'],['1r','10 %'],['2n','10 %']),tag:[P+' €','−10% −10%','? €']})},
+  ()=>{const P=pick([100,200,400]);return num(1,`Una bici de <b>${P} €</b> té un <b>20 %</b> de descompte i després un <b>25 %</b> més sobre el preu nou. Quant pagues?`,P*.6,'€','Multiplica per 0,8 i després per 0,75.',`${P} · 0,8 · 0,75 = ${eu(P*.6)}`,{vals:V(['Preu',P+' €'],['1r','20 %'],['2n','25 %']),tag:[P+' €','−20% −25%','? €']})});
+E.v.push(
+  ()=>{const m=pick([.72,.81,.6,.765,.68]);return num(1,`Després de dos descomptes seguits, el preu queda multiplicat per <b>${fmt(m)}</b>. Quin descompte total t'han fet, en percentatge?`,Math.round((1-m)*1000)/10,'%',`Pagues el ${fmt(m*100)} % del preu.`,`100 − ${fmt(m*100)} = ${fmt(Math.round((1-m)*1000)/10)} %`,{tag:['',`× ${fmt(m)}`,'−? %']})},
+  ()=>{const P=pick([45,65,85,95]);return num(1,`Unes sabatilles de <b>${P} €</b> tenen un <b>20 %</b> de descompte i després un <b>15 %</b> més. Quant pagues?`,P*.68,'€','Multiplica per 0,8 i després per 0,85.',`${P} · 0,8 · 0,85 = ${eu(P*.68)}`,{vals:V(['Preu',P+' €'],['1r','20 %'],['2n','15 %']),tag:[P+' €','−20% −15%','? €']})},
+  ()=>{const P=pick([150,250,320]),[a,b]=pick([[20,10],[30,20],[25,10]]),Fi=P*(100-a)*(100-b)/1e4;return num(1,`Un patinet de <b>${P} €</b> té un <b>${a} %</b> de descompte i després un <b>${b} %</b> més. Quants euros t'estalvies en total?`,P-Fi,'€','Calcula el preu final i resta\'l del preu inicial.',`Final: ${eu(Fi)} · ${P} − ${fmt(Fi)} = ${eu(P-Fi)}`,{vals:V(['Preu',P+' €'],['1r',a+' %'],['2n',b+' %']),tag:[P+' €',`−${a}% −${b}%`,'estalvi?']})},
+  ()=>{const [a,b]=pick([[30,10],[40,20],[25,10]]);return opt(1,`Què surt més barat: primer un <b>${a} %</b> i després un <b>${b} %</b>, o primer un <b>${b} %</b> i després un <b>${a} %</b>?`,['Pagues el mateix','Surt més barat començar pel '+a+' %','Surt més barat començar pel '+b+' %'],'Multiplicar no depèn de l\'ordre.',`${fmt((100-a)/100)} · ${fmt((100-b)/100)} = ${fmt((100-b)/100)} · ${fmt((100-a)/100)}`,{tag:['',`−${a}% −${b}%`,`−${b}% −${a}%`]})});
+E.b.push(
+  ()=>{const a=pick([10,20,30,50]);return num(1,`Preu: <b>100 €</b>.<br>Primer descompte: <b>−${a} %</b>.<br>Quant val ara?`,100-a,'€',`El ${a} % de 100 € són ${a} €.`,`100 − ${a} = ${100-a} €`,{vals:V(['Preu','100 €'],['1r',`−${a} %`]),tag:['100 €',`−${a} %`,'? €']})},
+  ()=>{const Qp=pick([50,80,90]);return num(1,`Un abric ja rebaixat val <b>${Qp} €</b>.<br>Et treuen un <b>10 %</b> més.<br>Quant pagues?`,Qp*.9,'€',`10 % de ${Qp} = ${Qp} : 10. Resta-ho.`,`${Qp} − ${fmt(Qp/10)} = ${eu(Qp*.9)}`,{vals:V(['Preu',Qp+' €'],['2n','−10 %']),tag:[Qp+' €','−10 %','? €']})},
+  ()=>{const P=pick([40,80,120]);return num(1,`Preu: <b>${P} €</b>.<br>Primer: <b>−25 %</b>.<br>Després: <b>−10 %</b> del preu nou.<br>Quant pagues?`,P*.675,'€',`Pas 1: treu el 25 % de ${P}. Pas 2: treu el 10 % del preu nou.`,`${P} → ${fmt(P*.75)} € → ${eu(P*.675)}`,{vals:V(['Preu',P+' €'],['1r','−25 %'],['2n','−10 %']),tag:[P+' €','−25% −10%','? €']})},
+  ()=>{const P=pick([80,120,200]);return opt(1,`Preu: <b>${P} €</b>.<br>Primer: <b>−50 %</b>.<br>Després: <b>−50 %</b> del preu nou.<br>Quant pagues?`,[eu(P/4),'0 €',eu(P/2)],`Pas 1: la meitat de ${P}. Pas 2: la meitat del que queda.`,`${P} → ${P/2} → ${eu(P/4)}`,{vals:V(['Preu',P+' €'],['1r','−50 %'],['2n','−50 %']),tag:[P+' €','−50% −50%','? €']})},
+  ()=>{const P=pick([40,60,100]);return num(1,`Preu: <b>${P} €</b>.<br>Primer: <b>−50 %</b>.<br>Després: <b>−10 %</b> del preu nou.<br>Quant pagues?`,P*.45,'€',`Pas 1: la meitat de ${P} és ${P/2}. Pas 2: treu el 10 % de ${P/2}.`,`${P} → ${P/2} € → ${eu(P*.45)}`,{vals:V(['Preu',P+' €'],['1r','−50 %'],['2n','−10 %']),tag:[P+' €','−50% −10%','? €']})});
+E.l.push(
+  ()=>{const [a,b,c]=pick([[10,10,10],[20,20,20],[10,20,30],[50,20,10]]),t=Math.round((100-(100-a)*(100-b)*(100-c)/1e4)*10)/10;return num(1,`Tres descomptes seguits: <b>${a} %</b>, <b>${b} %</b> i <b>${c} %</b>. Quin és el descompte total, en percentatge?`,t,'%','Prova-ho amb 100 €: quant pagues al final?',`100 · ${fmt((100-a)/100)} · ${fmt((100-b)/100)} · ${fmt((100-c)/100)} = ${fmt(100-t)} € → ${fmt(t)} %`,{tag:['100 €',`−${a} −${b} −${c}%`,'−? %']})},
+  ()=>{const P=pick([120,240,360]),[a,b]=pick([[25,20],[40,25],[30,10]]),Fi=P*(100-a)*(100-b)/1e4;return num(1,`Després d'un <b>${a} %</b> de descompte i d'un <b>${b} %</b> més, una cadira costa <b>${eu(Fi)}</b>. Quant costava al principi?`,P,'€',`Pagues el ${fmt((100-a)/100)} · ${fmt((100-b)/100)} = ${fmt((100-a)*(100-b)/1e4)} del preu.`,`${fmt(Fi)} : ${fmt((100-a)*(100-b)/1e4)} = ${eu(P)}`,{vals:V(['Descomptes',`${a} % i ${b} %`],['Ara',eu(Fi)]),tag:['? €',`−${a}% −${b}%`,eu(Fi)]})},
+  ()=>{const x=pick([10,20,30,50]);return num(1,`Un preu <b>puja un ${x} %</b> i després <b>baixa un ${x} %</b>. Quin percentatge ha perdut respecte del preu inicial?`,x*x/100,'%',`Prova-ho amb 100 €: × ${fmt(1+x/100)} i després × ${fmt(1-x/100)}.`,`100 → ${100+x} → ${fmt((100+x)*(100-x)/100)} €: ha perdut un ${fmt(x*x/100)} %`,{tag:['100 €',`+${x}% −${x}%`,'−? %']})});
+
+Fr.t.push(
+  ()=>{const N=3*pick([4,5,6,8]);return num(2,`En un pot hi ha <b>${N} boles</b>. <b>2/3</b> són vermelles. Quantes boles vermelles hi ha?`,N*2/3,'boles','Divideix entre 3 i multiplica per 2.',`${N} : 3 · 2 = ${N*2/3}`,{vals:V(['Boles',N],['Vermelles','2/3']),pie:[2,3]})},
+  ()=>{const N=pick([80,120,160,200]);return num(2,`Un llibre té <b>${N} pàgines</b>. N'has llegit <b>3/4</b>. Quantes pàgines has llegit?`,N*3/4,'pàgines','Divideix entre 4 i multiplica per 3.',`${N} : 4 · 3 = ${N*3/4}`,{vals:V(['Pàgines',N],['Llegit','3/4']),pie:[3,4]})},
+  ()=>{const N=3*pick([20,30,40,50]);return num(2,`Un llibre té <b>${N} pàgines</b>. N'has llegit <b>1/3</b>. Quantes pàgines et queden per llegir?`,N*2/3,'pàgines',`Has llegit ${N} : 3. Resta-ho de ${N}.`,`${N} − ${N/3} = ${N*2/3}`,{vals:V(['Pàgines',N],['Llegit','1/3']),pie:[1,3]})});
+Fr.v.push(
+  ()=>{const N=pick([6,9,12,15]);return num(2,`Omples ampolles de <b>3/4 de litre</b> amb <b>${N} litres</b> de suc. Quantes ampolles omples?`,N*4/3,'ampolles','Divideix els litres entre 3/4 (o multiplica per 4/3).',`${N} : 3/4 = ${N} · 4/3 = ${N*4/3}`,{vals:V(['Suc',N+' L'],['Ampolla','3/4 L'])})},
+  ()=>{const [k,n]=pick([[2,5],[3,7],[3,8],[4,9]]),m=pick([20,30,40]);return num(2,`<b>${k}/${n}</b> dels alumnes d'un institut fan esport a la tarda. Són <b>${k*m} alumnes</b>. Quants alumnes té l'institut?`,n*m,'alumnes',`Si ${k}/${n} són ${k*m}, 1/${n} són ${k*m} : ${k}.`,`1/${n} = ${m} · ${n}/${n} = ${n*m}`,{vals:V([`${k}/${n}`,k*m],['Total','?']),pie:[k,n]})});
+Fr.b.push(
+  ()=>{const [k,n]=pick([[3,10],[7,10],[3,8]]);return opt(2,`Hi ha <b>${n} pomes</b>.<br>Te'n menges <b>${k}</b>.<br>Quina fracció t'has menjat?`,[fr(k,n),fr(n,k),fr(n-k,n)],'A dalt: les que menges. A baix: totes.',`${k} de ${n} = ${k}/${n}`,{vals:V(['Pomes',n],['Menges',k]),pie:[k,n]})},
+  ()=>{const N=pick([20,24,30]);return num(2,`A la classe hi ha <b>${N} alumnes</b>.<br><b>La meitat</b> són noies.<br>Quantes noies hi ha?`,N/2,'noies','La meitat = divideix entre 2.',`${N} : 2 = ${N/2}`,{vals:V(['Alumnes',N],['Noies','1/2']),pie:[1,2]})},
+  ()=>{const N=pick([12,15,18,21]);return num(2,`Una corda fa <b>${N} m</b>.<br>La talles en <b>3 trossos</b> iguals.<br>Quant fa cada tros?`,N/3,'m','Divideix entre 3.',`${N} : 3 = ${N/3} m`,{vals:V(['Corda',N+' m'],['Trossos',3]),pie:[1,3]})});
+Fr.l.push(
+  ()=>{const [a,b,c,d,p,q]=pick([[1,3,1,6,1,2],[1,4,1,6,5,12],[1,2,1,5,7,10],[1,3,1,4,7,12]]);return frc(2,`Una aixeta omple <b>${a}/${b}</b> d'un dipòsit en una hora i una altra n'omple <b>${c}/${d}</b>. Si les obres totes dues, quina fracció del dipòsit omplen en una hora?`,[p,q],'Suma les fraccions amb el mateix denominador.',`${a}/${b} + ${c}/${d} = ${p}/${q}`,{vals:V(['Aixeta 1',`${a}/${b}`],['Aixeta 2',`${c}/${d}`])})},
+  ()=>{const m=pick([4,5,6,8]);return num(2,`En una botiga, <b>3/8</b> de les samarretes són blanques, <b>1/4</b> són negres i la resta, <b>${3*m}</b>, són de colors. Quantes samarretes hi ha en total?`,8*m,'samarretes','Quina fracció són les de colors? (1 − 3/8 − 1/4)',`De colors: 3/8 → 1/8 = ${m} → total ${8*m}`,{vals:V(['Blanques','3/8'],['Negres','1/4'],['De colors',3*m])})},
+  ()=>{const P=pick([40,60,100,140]);return num(2,`Un preu de <b>${P} €</b> es rebaixa <b>1/5</b> i després <b>1/4 del preu nou</b>. Quant val ara?`,P*.6,'€',`Primer et queden 4/5 de ${P}. Després, 3/4 d'això.`,`${P} · 4/5 = ${P*.8} · ${P*.8} · 3/4 = ${eu(P*.6)}`,{vals:V(['Preu',P+' €'],['1r','1/5'],['2n','1/4 del nou'])})});
+
+function makeQs(lv){const id=LV[lv].id,c=LV[lv].cnt,out=[],seen=new Set();
+ [D,E,Fr].forEach((G,b)=>{const g=shuffle(G[id]);for(let i=0;i<c[b];i++){let q,n=0;do{q=(n<5?g[i%g.length]:pick(g))()}while(seen.has(q.text)&&++n<40);seen.add(q.text);out.push(q)}});
  return out}
 
 /* ---------- estat ---------- */
@@ -479,7 +552,7 @@ function parseNum(raw){raw=String(raw).trim().replace(/\s/g,'').replace(/€|%/g
 function parseFrac(raw){const m=/^\s*(\d+)\s*\/\s*(\d+)\s*$/.exec(String(raw));if(!m)return null;const a=+m[1],b=+m[2];return b?[a,b]:null}
 function send(){
  if(!cur||!cur.open)return;const q=cur.q,fb=$('#fb');let good;
- if(q.t==='num'){const v=parseNum($('#inp').value);if(v===null){fb.className='fb';fb.textContent='Escriu un nombre.';return}good=Math.abs(v-q.ans)<=1e-6*Math.max(1,Math.abs(q.ans))}
+ if(q.t==='num'){const v=parseNum($('#inp').value);if(v===null){fb.className='fb';fb.textContent='Escriu un nombre.';return}good=Math.abs(v-q.ans)<=(q.unit==='€'?.0051:1e-6*Math.max(1,Math.abs(q.ans)))}
  else if(q.t==='frac'){const v=parseFrac($('#inp').value);if(!v){fb.className='fb';fb.textContent='Escriu una fracció amb una barra, per exemple 3/5.';return}good=v[0]*q.ans[1]===v[1]*q.ans[0]}
  else{if(cur.sel<0){fb.className='fb';fb.textContent='Tria una resposta.';return}good=cur.sel===q.ans}
  cur.tries++;cur.attempts.push([q.t==='opt'?q.opts[cur.sel]:$('#inp').value.trim(),good?1:0]);savePend();
@@ -500,6 +573,26 @@ function next(){if(S.done)end();else ask()}
 $('#bStart').onclick=start;$('#bSend').onclick=send;$('#bNext').onclick=next;
 function savePend(){if(!S||!cur||!cur.open)return;S.pend={i:S.idx,a:cur.attempts,h:cur.hint?1:0,l:cur.left?1:0};save()}
 $('#bHint').onclick=()=>{if(!cur||!cur.open)return;cur.hint=true;savePend();$('#hint').hidden=false;$('#hint').innerHTML='<b>Pista:</b> '+cur.q.hint;$('#bHint').disabled=true};
+
+
+/* ---------- calculadora (14/12) ---------- */
+(()=>{let ex='',last=null;const K=['C','(',')','⌫','7','8','9','÷','4','5','6','×','1','2','3','−','0',',','%','+','='],box=$('#cKeys');
+ const show=()=>{$('#cExp').textContent=last!==null&&ex===''?'':ex;$('#cOut').textContent=ex===''?(last===null?'0':fmtC(last)):ex};
+ const fmtC=v=>{if(!isFinite(v))return 'Error';return String(Math.round(v*1e9)/1e9).replace('.',',')};
+ function calc(t){let i=0;const s=t.replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-').replace(/,/g,'.');
+  const peek=()=>s[i],eat=c=>{if(s[i]===c){i++;return true}return false};
+  function E(){let v=T();for(;;){if(eat('+'))v+=T();else if(eat('-'))v-=T();else return v}}
+  function T(){let v=F();for(;;){if(eat('*'))v*=F();else if(eat('/'))v/=F();else return v}}
+  function F(){if(eat('-'))return -F();if(eat('+'))return F();let v;if(eat('(')){v=E();eat(')')}else{const m=/^\d*\.?\d+|^\d+\./.exec(s.slice(i));if(!m)throw 0;i+=m[0].length;v=parseFloat(m[0])}while(eat('%'))v/=100;return v}
+  const v=E();if(i<s.length)throw 0;return v}
+ function key(k){if(k==='C'){ex='';last=null}else if(k==='⌫')ex=ex.slice(0,-1);
+  else if(k==='='){if(!ex)return;try{last=calc(ex);$('#cExp').textContent=ex+' =';ex='';$('#cOut').textContent=fmtC(last);return}catch(e){$('#cOut').textContent='Error';return}}
+  else{if(ex===''&&last!==null&&'+−×÷%'.includes(k))ex=fmtC(last);ex+=k}show()}
+ K.forEach(k=>{const b=document.createElement('button');b.type='button';b.textContent=k;if('÷×−+%()'.includes(k))b.className='op';if(k==='=')b.className='eq';if(k==='=')b.style.gridColumn='span 4';b.onclick=()=>key(k);box.append(b)});
+ $('#bCalc').onclick=()=>{const c=$('#calc'),h=!c.hidden;c.hidden=h;$('#bCalc').setAttribute('aria-expanded',String(!h))};
+ $('#cUse').onclick=()=>{const i=$('#inp');let v=ex?null:last;if(ex){try{v=calc(ex)}catch(e){}}if(!i||i.disabled||v===null||!isFinite(v))return;i.value=fmtC(Math.round(v*100)/100);i.focus()};
+ $('#calc').addEventListener('keydown',e=>{const m={'*':'×','/':'÷','-':'−','.':',','Enter':'=','Backspace':'⌫','Escape':'C'};const k=m[e.key]||e.key;if(K.includes(k)){e.preventDefault();key(k)}});
+})();
 
 /* ---------- sortides ---------- */
 function left(){if(!S||S.done||!cur||!cur.open||cur.left||$('#scrGame').hidden)return;cur.left=true;S.exits++;savePend();save();const w=$('#warn');w.hidden=false;w.textContent="Has sortit de l'examen: aquest avís val 0 punts. Pots acabar-lo igualment."}

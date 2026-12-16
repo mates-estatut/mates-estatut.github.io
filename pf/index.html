@@ -162,7 +162,7 @@ body.easy .val{font-size:19px}
      <summary>Per al professorat</summary>
      <ul>
       <li><b>Claus:</b> cada alumne escriu la clau del seu paperet. Cada clau obre la versió de l'examen que li toca. Si la clau està mal escrita, surt «Clau no vàlida».</li>
-      <li><b>Claus de simulacre:</b> cada alumne en pot tenir una per assajar abans de l'examen. Funciona com la clau real (mateix nivell, un intent i paraula de la pissarra), però no gasta la clau real i la nota arriba al full marcada com a SIMULACRE.</li>
+      <li><b>Claus de simulacre:</b> cada alumne en pot tenir una per assajar abans de l'examen. Funciona com la clau real (mateix nivell, un intent i paraula de la pissarra), però no gasta la clau real i la nota arriba al full marcada com a SIMULACRE. Per veure la nota del simulacre, la paraula és el nom del grup (2ESOA, 2ESOB, 2ESOC, 2ESOD); les paraules de l'examen de veritat no hi funcionen.</li>
       <li><b>Claus de prova:</b> el professorat té una clau de prova per a cada color; es pot repetir i la nota arriba al full marcada com a PROVA.</li>
       <li><b>Nota:</b> avisos a l'atzar per blocs, 1 punt cada un. Nota = punts : nombre d'avisos · 10.</li>
       <li><b>Recollida:</b> en acabar, la nota s'envia sola al full de notes (sense formulari visible). L'alumne no veu la nota fins que escriu la paraula del seu grup que el professor posa a la pissarra; llavors veu la nota i el codi de comprovació.</li>
@@ -651,13 +651,14 @@ function end(){
  if(S.sent){const es=$('#eSent');es.className='sent ok';es.textContent='✓ Nota enviada.'}else sendGrade()}
 /* ---------- nota amagada fins a la paraula de la pissarra (una per grup) ---------- */
 const WH=['1908615165338830','2073911005221258','2758552521865008','4529552462106363'];
+const WS=["7460328188872223", "7006974137505358", "3431627680546791", "90517280073557"]; /* simulacre: paraula 2ESOA, 2ESOB, 2ESOC, 2ESOD (prefix pfsim) */
 const wNorm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 function sha(str,seed=1219){let h1=0xdeadbeef^seed,h2=0x41c6ce57^seed;for(let i=0;i<str.length;i++){const c=str.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return String(4294967296*(2097151&h2)+(h1>>>0))}
 function lockView(){const lk=!S.shown;$('#eLock').hidden=!lk;$('#eShow').hidden=lk;
  if(lk){$('#eTitle').textContent='Examen enviat ✓';$('#wIn').value='';$('#wOut').textContent=''}}
 $('#wBtn').onclick=()=>{const w=wNorm($('#wIn').value),o=$('#wOut');if(!w)return;$('#wBtn').disabled=true;
  const ki=keyInfo(S.key),gs=ki&&!ki.test?[ki.g]:[0,1,2,3];let ok=false;
- for(const g of gs)if(sha('pf:'+g+':'+w)===WH[g])ok=true;
+ for(const g of gs)if(ki&&ki.sim?sha('pfsim:'+g+':'+w)===WS[g]:sha('pf:'+g+':'+w)===WH[g])ok=true;
  setTimeout(()=>{$('#wBtn').disabled=false},1500);
  if(!ok){o.textContent='Aquesta no és la paraula.';return}
  o.textContent='';S.shown=1;save();end()};

@@ -162,6 +162,7 @@ body.easy .val{font-size:19px}
      <summary>Per al professorat</summary>
      <ul>
       <li><b>Claus:</b> cada alumne escriu la clau del seu paperet. Cada clau obre la versió de l'examen que li toca. Si la clau està mal escrita, surt «Clau no vàlida».</li>
+      <li><b>Claus de simulacre:</b> cada alumne en pot tenir una per assajar abans de l'examen. Funciona com la clau real (mateix nivell, un intent i paraula de la pissarra), però no gasta la clau real i la nota arriba al full marcada com a SIMULACRE.</li>
       <li><b>Claus de prova:</b> el professorat té una clau de prova per a cada color; es pot repetir i la nota arriba al full marcada com a PROVA.</li>
       <li><b>Nota:</b> avisos a l'atzar per blocs, 1 punt cada un. Nota = punts : nombre d'avisos · 10.</li>
       <li><b>Recollida:</b> en acabar, la nota s'envia sola al full de notes (sense formulari visible). L'alumne no veu la nota fins que escriu la paraula del seu grup que el professor posa a la pissarra; llavors veu la nota i el codi de comprovació.</li>
@@ -239,13 +240,13 @@ const F={clau:'entry.466964733',codi:'entry.697804082',nota:'entry.684800931',so
 const TEST={TARONJA:0,VERD:1,BLAU:2,LILA:3};
 
 /* ---------- claus ---------- */
-const AL='ACDFHJKMNPRTUVWXY3479',KW=[3,7,1,9,5],GW=[5,2,8,3,6];
+const AL='ACDFHJKMNPRTUVWXY3479',KW=[3,7,1,9,5],GW=[5,2,8,3,6],SIM=6; /* claus de simulacre: suma ≡ 6 (mod 13) */
 const norm=s=>String(s||'').toUpperCase().replace(/[\s\-_.]/g,'');
 function keyInfo(raw){const k=norm(raw);
  if(k in TEST)return{k,lv:TEST[k],test:true};
  if(k.length!==5)return null;const ix=[...k].map(c=>AL.indexOf(c));if(ix.some(i=>i<0))return null;
- if(ix.reduce((a,i,j)=>a+i*KW[j],0)%13)return null;
- return{k,lv:ix.reduce((a,i,j)=>a+i*(j+1),0)%4,g:ix.reduce((a,i,j)=>a+i*GW[j],0)%4,test:false}}
+ const r=ix.reduce((a,i,j)=>a+i*KW[j],0)%13;if(r!==0&&r!==SIM)return null;
+ return{k,lv:ix.reduce((a,i,j)=>a+i*(j+1),0)%4,g:ix.reduce((a,i,j)=>a+i*GW[j],0)%4,test:false,sim:r===SIM}}
 const kHash=k=>[...k].reduce((a,c,j)=>a+c.charCodeAt(0)*(j+1),0);
 
 /* ---------- tipus d'avís ---------- */
@@ -507,7 +508,7 @@ const blockScore=()=>BL.map((_,b)=>S.qs.map((q,i)=>q.b===b?(S.res[i]?S.res[i].p:
 
 /* ---------- menú i clau ---------- */
 function keyPreview(){const ki=keyInfo($('#keyIn').value),o=$('#keyOk');$('#keyBox').classList.remove('err');
- if(!ki){o.hidden=true;return null}o.hidden=false;document.documentElement.style.setProperty('--lvl',ki.test?LV[ki.lv].c:NEUT);$('#keyTxt').textContent=ki.test?`Clau de prova del professorat · examen ${LV[ki.lv].n.toLowerCase()}`:'Clau correcta';return ki}
+ if(!ki){o.hidden=true;return null}o.hidden=false;document.documentElement.style.setProperty('--lvl',ki.test?LV[ki.lv].c:NEUT);$('#keyTxt').textContent=ki.test?`Clau de prova del professorat · examen ${LV[ki.lv].n.toLowerCase()}`:(ki.sim?'Clau de simulacre correcta':'Clau correcta');return ki}
 $('#keyIn').oninput=keyPreview;
 $('#keyIn').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();start()}};
 function menu(){show('#scrMenu');clearInterval(tick);$('#cTime').hidden=true;$('#cLvl').hidden=true;vals(null);G.tag(null);G.pie(null);G.lit(-1,[0,0,0]);
@@ -522,7 +523,7 @@ function start(){
  K=ki;const old=load(ki.k);
  if(old&&old.done&&!ki.test){S=old;end();return}
  if(old&&!old.done)S=old;
- else{S={key:ki.k,lv:ki.lv,test:ki.test,qs:makeQs(ki.lv),idx:0,res:[],exits:0,t0:Date.now(),done:false,streak:0,sent:0};}
+ else{S={key:ki.k,lv:ki.lv,test:ki.test,sim:!!ki.sim,qs:makeQs(ki.lv),idx:0,res:[],exits:0,t0:Date.now(),done:false,streak:0,sent:0};}
  save();setLvl(S.lv);if(S.lv===2&&!S.easySet){setEasy(true);S.easySet=1;save()}
  try{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}
  clearInterval(tick);tick=setInterval(clockTick,1000);$('#cTime').hidden=false;clockTick();
@@ -602,7 +603,7 @@ window.addEventListener('blur',left);
 /* ---------- final i enviament ---------- */
 function payload(){const n10=nota10(),bs=blockScore();
  return{clau:S.key,nota:fmt(n10/10),codi:S.code,sortides:String(S.exits),color:LV[S.lv].n,
-  blocs:bs.map((a,b)=>`${fmt(a.reduce((x,y)=>x+y,0))}/${a.length}`).join(' · '),durada:String(Math.round((S.t1-S.t0)/60000)),mode:S.test?'PROVA':(S.timeout?'EXAMEN (temps esgotat)':'EXAMEN'),detall:detall()}}
+  blocs:bs.map((a,b)=>`${fmt(a.reduce((x,y)=>x+y,0))}/${a.length}`).join(' · '),durada:String(Math.round((S.t1-S.t0)/60000)),mode:S.test?'PROVA':(S.sim?'SIMULACRE':'EXAMEN')+(S.timeout?' (temps esgotat)':''),detall:detall()}}
 const clean=s=>String(s).replace(/<br\s*\/?>/gi,' ').replace(/<[^>]+>/g,'').replace(/&nbsp;/g,' ').replace(/[|\r\n]+/g,' / ').replace(/\s+/g,' ').trim();
 const ORD=['1r','2n','3r'];
 function detall(){const d0=new Date(S.t0),d1=new Date(S.t1),hm=d=>d.toLocaleTimeString('ca-ES',{hour:'2-digit',minute:'2-digit'});
@@ -621,7 +622,7 @@ $('#eRetry').onclick=sendGrade;
 function end(){
  show('#scrEnd');clearInterval(tick);setLvl(S.lv);$('#cTime').hidden=false;clockTick();vals(null);G.tag(null);G.pie(null);
  const n10=nota10(),c=n10>=65?'#34D399':n10>=50?'#FBBF24':'#FF5A5A';
- $('#eKick').textContent=S.test?`Prova · examen ${LV[S.lv].n.toLowerCase()} · comprovant`:'Comprovant';
+ $('#eKick').textContent=S.test?`Prova · examen ${LV[S.lv].n.toLowerCase()} · comprovant`:(S.sim?'Simulacre · comprovant':'Comprovant');
  $('#eTitle').textContent=S.timeout?'Temps esgotat':n10>=85?'Tot el centre comercial encès!':n10>=65?'Molt bona compra':n10>=50?'Aprovat pels pèls':'Encara queden botigues a les fosques';
  const N=$('#eNota');N.style.setProperty('--c',c);N.innerHTML=`${fmt(n10/10)}<small> / 10</small>`;
  const bs=blockScore();let h='';BL.forEach((b,k)=>{const a=bs[k];h+=`<tr><td>Bloc ${k+1} · ${b.n}</td><td>${fmt(a.reduce((x,y)=>x+y,0))} / ${a.length}</td></tr>`});

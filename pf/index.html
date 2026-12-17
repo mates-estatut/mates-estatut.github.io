@@ -543,11 +543,12 @@ function start(){
  save();setLvl(S.lv);if(S.lv===2&&!S.easySet){setEasy(true);S.easySet=1;save()}
  try{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}
  clearInterval(tick);tick=setInterval(clockTick,1000);$('#cTime').hidden=false;clockTick();
+ clearInterval(ptick);ptick=setInterval(()=>{if(S&&!S.done)sendProg()},120000);
  show('#scrGame');ask()}
 function left_s(){return Math.max(0,MIN*60-Math.floor((Date.now()-S.t0)/1000))}
 function clockTick(){if(!S)return;const s=S.done?Math.max(0,MIN*60-Math.floor((S.t1-S.t0)/1000)):left_s(),c=$('#cTime');c.textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');c.classList.toggle('low',!S.done&&s<=300);
  if(!S.done&&s<=0)timeUp()}
-function timeUp(){if(S.done)return;if(cur&&cur.open){cur.open=false;if(!S.res[S.idx])S.res[S.idx]={p:0,t:cur.tries,l:cur.left?1:0,h:cur.hint?1:0,a:cur.attempts,x:1}}for(let i=S.idx;i<NQ();i++)if(!S.res[i])S.res[i]={p:0,t:0,l:0,x:1,a:[]};S.pend=null;S.idx=NQ();S.done=true;S.t1=Math.min(Date.now(),S.t0+MIN*60000);S.day=dayOf(new Date());S.timeout=1;save();end()}
+function timeUp(){if(S.done)return;if(cur&&cur.open){cur.open=false;if(!S.res[S.idx])S.res[S.idx]={p:0,t:cur.tries,l:cur.left?1:0,h:cur.hint?1:0,a:cur.attempts,x:1}}for(let i=S.idx;i<NQ();i++)if(!S.res[i])S.res[i]={p:0,t:0,l:0,x:1,a:[]};S.pend=null;S.idx=NQ();S.done=true;S.t1=Math.min(Date.now(),S.t0+MIN*60000);S.day=dayOf(new Date());S.timeout=1;save();end();sendProg()}
 function hud(){const N=NQ();$('#gNum').textContent=`Avís ${Math.min(S.idx+1,N)} de ${N}`;$('#gPts').textContent=`${fmt(pts())} punts`;
  const st=$('#gStreak');st.hidden=S.streak<3;st.textContent=`Ratxa × ${S.streak}`;
  const p=$('#gProg');p.innerHTML='';S.qs.forEach((q,k)=>{const i=document.createElement('i'),r=S.res[k];if(k&&S.qs[k-1].b!==q.b)i.className='g';if(r)i.classList.add(r.p>=1?'ok':r.p>0?'half':'ko');else if(k===S.idx)i.classList.add('cur');p.append(i)});
@@ -585,7 +586,7 @@ function close(p,good){
  if(q.t!=='opt')$('#inp').disabled=true;else document.querySelectorAll('.opt').forEach((b,k)=>{b.disabled=true;if(k===q.ans)b.classList.add('good')});
  $('#bSend').hidden=true;$('#bHint').hidden=true;const n=$('#bNext');n.hidden=false;n.textContent=S.idx>=NQ()-1?'Veure la nota →':'Següent avís →';setTimeout(()=>n.focus(),50);
  vals(q,true);G.tag(tagLines(q,true));if(good){G.burst(BL[q.b].c,q.b);burst(p>0?'+'+fmt(p):'Fet',BL[q.b].c)}
- S.idx++;if(S.idx>=NQ()){S.done=true;S.t1=Date.now();S.day=dayOf(new Date())}save();hud()}
+ S.idx++;if(S.idx>=NQ()){S.done=true;S.t1=Date.now();S.day=dayOf(new Date())}save();hud();sendProg()}
 function next(){if(S.done)end();else ask()}
 $('#bStart').onclick=start;$('#bSend').onclick=send;$('#bNext').onclick=next;
 function savePend(){if(!S||!cur||!cur.open)return;S.pend={i:S.idx,a:cur.attempts,h:cur.hint?1:0,l:cur.left?1:0};save()}
@@ -635,6 +636,22 @@ async function sendGrade(){const es=$('#eSent');es.className='sent wait';es.text
  try{await fetch(FORM,{method:'POST',mode:'no-cors',body});S.sent=1;S.sentAt=Date.now();save();es.className='sent ok';es.textContent='✓ Nota enviada.'}
  catch(e){es.className='sent ko';es.textContent="No s'ha pogut enviar la nota (sense connexió?). Torna-ho a provar o avisa el professor.";$('#eRetry').hidden=false}}
 $('#eRetry').onclick=sendGrade;
+/* ---------- progrés (17/12): el professor veu la nota encara que l'alumne no acabi ----------
+   Envia els mateixos camps a un SEGON formulari. No toca S ni la pantalla, no espera resposta i, si falla, no passa res. */
+const FORM_PROG='https://docs.google.com/forms/d/e/1FAIpQLScxIu0HOqx7aPWiNJXiHFTbxNW8elTTpjL5JtMxRUIhe8Qxlw/formResponse';
+let ptick=0,lastHide=0;
+function progPayload(){const S0=S,fets=S0.res.filter(Boolean).length,resolts=S0.res.filter(r=>r&&!r.x).length,t1=S0.done?S0.t1:Date.now();let p;
+ try{S=Object.assign({},S0,{t1});const n10=nota10();p=payload();p.codi=mkCode(n10,S.exits,S.lv,dayOf(new Date(t1)),S.key);
+  S=Object.assign({},S,{qs:S0.qs.slice(0,fets),res:S0.res.slice(0,fets)});p.detall=detall()}
+ finally{S=S0}
+ p.mode=`PROGRÉS ${resolts}/${S0.qs.length} · ${S0.test?'PROVA':S0.sim?'SIMULACRE':'EXAMEN'}`;return p}
+function sendProg(beacon){try{if(!S||/FORM_ID/.test(FORM))return;const p=progPayload(),body=new URLSearchParams();Object.keys(F).forEach(k=>body.append(F[k],p[k]));
+ if(beacon&&navigator.sendBeacon&&navigator.sendBeacon(FORM_PROG,body))return;
+ fetch(FORM_PROG,{method:'POST',mode:'no-cors',body,keepalive:true}).catch(()=>{})}catch(e){}}
+/* en tancar o amagar la pàgina amb l'examen obert (una sola vegada encara que arribin els dos avisos) */
+function progHide(){try{if(!S||S.done||Date.now()-lastHide<5000)return;lastHide=Date.now();sendProg(true)}catch(e){}}
+window.addEventListener('pagehide',progHide);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)progHide()});
 function end(){
  show('#scrEnd');clearInterval(tick);setLvl(S.lv);$('#cTime').hidden=false;clockTick();vals(null);G.tag(null);G.pie(null);
  const n10=nota10(),c=n10>=65?'#34D399':n10>=50?'#FBBF24':'#FF5A5A';

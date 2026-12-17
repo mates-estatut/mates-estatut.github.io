@@ -231,8 +231,8 @@ const red=(a,b)=>{const g=gcd(a,b);return[a/g,b/g]};
 const fr=(a,b)=>`${a}/${b}`;
 
 /* ---------- configuració ---------- */
-const LV=[{id:'t',n:'Taronja',c:'#FB923C',sub:'nivell bàsic',cnt:[11,10,11]},{id:'v',n:'Verd',c:'#34D399',sub:'nivell estàndard',cnt:[12,12,12]},
- {id:'b',n:'Blau',c:'#60A5FA',sub:'lectura fàcil',cnt:[10,10,10]},{id:'l',n:'Lila',c:'#C084FC',sub:'nivell repte',cnt:[11,10,11]}];
+const LV=[{id:'t',n:'Taronja',c:'#FB923C',sub:'nivell bàsic',cnt:[7,7,7]},{id:'v',n:'Verd',c:'#34D399',sub:'nivell estàndard',cnt:[8,8,8]},
+ {id:'b',n:'Blau',c:'#60A5FA',sub:'lectura fàcil',cnt:[7,7,7]},{id:'l',n:'Lila',c:'#C084FC',sub:'nivell repte',cnt:[8,8,8]}];
 const BL=[{n:'Descomptes',c:'#FF2E7E'},{n:'Descomptes encadenats',c:'#22D3EE'},{n:'Fraccions',c:'#FBBF24'}];
 const MIN=50;
 const FORM='https://docs.google.com/forms/d/e/1FAIpQLSfg0FsFa4ha2SQm1yBdGEtcfcxP5AeFhemZOdZd3T5oKdIvTA/formResponse';
@@ -407,6 +407,7 @@ Fr.l.push(
   ()=>{const P=pick([40,60,100,140]);return num(2,`Un preu de <b>${P} €</b> es rebaixa <b>1/5</b> i després <b>1/4 del preu nou</b>. Quant val ara?`,P*.6,'€',`Primer et queden 4/5 de ${P}. Després, 3/4 d'això.`,`${P} · 4/5 = ${P*.8} · ${P*.8} · 3/4 = ${eu(P*.6)}`,{vals:V(['Preu',P+' €'],['1r','1/5'],['2n','1/4 del nou'])})});
 
 /* ---------- ofertes: 3×2, 2×1, 2a unitat (16/12) ---------- */
+const D0={t:D.t.length,v:D.v.length,b:D.b.length,l:D.l.length};
 D.t.push(
   ()=>{const P=pick([6,8,9,12,15]);return num(0,`Unes samarretes costen <b>${P} €</b> cadascuna. Hi ha l'oferta <b>3×2</b>: te n'emportes 3 i en pagues 2. Si en vols 3, quant pagues?`,2*P,'€','Només pagues 2 samarretes.',`2 · ${P} = ${eu(2*P)}`,{vals:V(['Preu',P+' €'],['Oferta','3×2'],['En vols',3]),tag:['3×2',`${P} € c/u`,'? €']})},
   ()=>{const P=pick([4,6,8,10,12]);return num(0,`Una llibreta costa <b>${P} €</b>. Oferta: <b>la 2a unitat a meitat de preu</b>. Quant pagues per 2 llibretes?`,1.5*P,'€',`La 1a val ${P} €. La 2a val la meitat de ${P}.`,`${P} + ${fmt(P/2)} = ${eu(1.5*P)}`,{vals:V(['Preu',P+' €'],['2a unitat','−50 %']),tag:[`${P} € + ?`,'2a −50 %','? €']})},
@@ -422,8 +423,11 @@ D.l.push(
   ()=>{const d=pick([50,40,60,30]);return num(0,`Oferta: <b>la 2a unitat al ${d} %</b> de descompte. Si en compres 2, quin és el <b>descompte total</b>, en percentatge?`,d/2,'%','Prova-ho amb un preu de 100 € per unitat: quant pagues per 2? I quant valdrien sense oferta?',`2 unitats de 100 € = 200 €. Pagues 100 + ${100-d} = ${200-d} €. T'estalvies ${d} € de 200 → ${fmt(d/2)} %`,{tag:['2 unitats',`2a −${d} %`,'−? %']})},
   ()=>{const c=pick([9,12,15,18,21]);return num(0,`Samarretes a <b>${c} €</b> amb l'oferta <b>3×2</b>. Si en compres 3, quant et surt <b>cada samarreta</b>?`,2*c/3,'€','Quant pagues per les 3? Reparteix-ho entre 3.',`2 · ${c} = ${2*c} € · ${2*c} : 3 = ${eu(2*c/3)}`,{vals:V(['Preu',c+' €'],['Oferta','3×2']),tag:['3×2',`${c} € c/u`,'? € c/u']})});
 
+/* 17/12: menys avisos per examen; al bloc Descomptes sempre hi ha com a mínim 2 preguntes d'ofertes */
+const OFR=new Set(['t','v','b','l'].flatMap(k=>D[k].slice(D0[k])));
 function makeQs(lv){const id=LV[lv].id,c=LV[lv].cnt,out=[],seen=new Set();
- [D,E,Fr].forEach((G,b)=>{const g=shuffle(G[id]);for(let i=0;i<c[b];i++){let q,n=0;do{q=(n<5?g[i%g.length]:pick(g))()}while(seen.has(q.text)&&++n<40);seen.add(q.text);out.push(q)}});
+ [D,E,Fr].forEach((G,b)=>{let g=shuffle(G[id]);if(b===0){const of=g.filter(f=>OFR.has(f)),al=g.filter(f=>!OFR.has(f));g=[...of.slice(0,2),...shuffle([...al,...of.slice(2)])]}
+  const bl=[];for(let i=0;i<c[b];i++){let q,n=0;do{q=(n<5?g[i%g.length]:pick(g))()}while(seen.has(q.text)&&++n<40);seen.add(q.text);bl.push(q)}out.push(...(b===0?shuffle(bl):bl))});
  return out}
 
 /* ---------- estat ---------- */
